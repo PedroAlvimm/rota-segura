@@ -1,0 +1,62 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Paleta inspirada no Google Maps: claro por padrão, escuro com a classe .dark no <html> */
+:root {
+  --app: #ffffff; --surface: #ffffff; --surface-2: #f1f3f4; --surface-3: #e8eaed; --line: #dadce0;
+  --ink: #202124; --ink-2: #3c4043; --muted: #5f6368; --subtle: #80868b;
+  --accent: #1a73e8; --accent-soft: #e8f0fe; --on-accent: #ffffff;
+  --warn: #b06000; --danger: #d93025; --ok: #188038; --night: #9334e6;
+  --shadow: 0 1px 2px rgb(60 64 67 / .3), 0 1px 3px 1px rgb(60 64 67 / .15);
+  color-scheme: light;
+}
+.dark {
+  --app: #202124; --surface: #292a2d; --surface-2: #35363a; --surface-3: #44464b; --line: #3c4043;
+  --ink: #e8eaed; --ink-2: #bdc1c6; --muted: #9aa0a6; --subtle: #80868b;
+  --accent: #8ab4f8; --accent-soft: #394457; --on-accent: #202124;
+  --warn: #fdd663; --danger: #f28b82; --ok: #81c995; --night: #c58af9;
+  --shadow: 0 1px 3px rgb(0 0 0 / .5), 0 2px 6px 2px rgb(0 0 0 / .3);
+  color-scheme: dark;
+}
+@theme inline {
+  --color-app: var(--app); --color-surface: var(--surface); --color-surface-2: var(--surface-2); --color-surface-3: var(--surface-3);
+  --color-line: var(--line); --color-ink: var(--ink); --color-ink-2: var(--ink-2); --color-muted: var(--muted); --color-subtle: var(--subtle);
+  --color-accent: var(--accent); --color-accent-soft: var(--accent-soft); --color-on-accent: var(--on-accent);
+  --color-warn: var(--warn); --color-danger: var(--danger); --color-ok: var(--ok); --color-night: var(--night);
+  --shadow-float: var(--shadow);
+}
+
+html,body,#root{height:100%;margin:0}
+body{background:var(--app);color:var(--ink);font-family:"Google Sans",Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+input,select{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:.5rem;padding:.55rem .7rem;color:var(--ink);min-height:44px}
+button{cursor:pointer;transition:background-color .15s,color .15s,box-shadow .15s,transform .1s}
+button:active{transform:scale(.97)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.leaflet-container{background:var(--surface-2);font-family:inherit}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.leaflet-popup-content-wrapper{border-radius:12px}
+.leaflet-popup-content{margin:14px;min-width:220px;font-size:13px;line-height:1.4}
+.leaflet-popup-content p{margin:6px 0}
+.leaflet-container a.leaflet-popup-close-button{color:var(--muted)}
+.leaflet-container a.gmaps{color:var(--on-accent)}
+.leaflet-control-attribution{background:color-mix(in srgb,var(--surface) 75%,transparent)!important;color:var(--subtle)!important;font-size:10px}
+.leaflet-control-attribution a{color:var(--muted)!important}
+
+/* mapa escuro: o mesmo mapa do OpenStreetMap com as cores invertidas */
+.dark-tiles{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.85) saturate(.6)}
+
+.pin{display:flex;align-items:center;justify-content:center;border-radius:50%;border:2px solid #fff;color:#fff;font-weight:700;font-size:11px;box-shadow:0 1px 4px rgb(0 0 0 / .35)}
+.pin.next{box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 40%,transparent),0 0 0 12px color-mix(in srgb,var(--accent) 20%,transparent);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 10px color-mix(in srgb,var(--accent) 27%,transparent),0 0 0 20px color-mix(in srgb,var(--accent) 7%,transparent)}}
+@media (prefers-reduced-motion:reduce){.pin.next{animation:none}}
+
+.no-scrollbar{scrollbar-width:none}.no-scrollbar::-webkit-scrollbar{display:none}
+summary::-webkit-details-marker{display:none}
+.leaflet-bar{border:0!important;border-radius:10px!important;box-shadow:var(--shadow)!important;overflow:hidden}
+.leaflet-bar a{background:var(--surface)!important;color:var(--muted)!important;width:40px!important;height:40px!important;line-height:40px!important;font-size:20px!important;border-color:var(--line)!important}
+.leaflet-bar a:hover{background:var(--surface-2)!important}
+.leaflet-right .leaflet-control{margin-right:12px}.leaflet-bottom .leaflet-control-zoom{margin-bottom:24px}
+.leaflet-tooltip.map-label{background:var(--surface);color:var(--ink);border:0;border-radius:8px;box-shadow:var(--shadow);font-size:12px;font-weight:500;padding:3px 8px;white-space:nowrap;max-width:170px;overflow:hidden;text-overflow:ellipsis}
+.leaflet-tooltip.map-label::before{display:none}
+@media (max-width:767px){.leaflet-control-zoom{display:none}}
