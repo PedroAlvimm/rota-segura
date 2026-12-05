@@ -21,7 +21,7 @@ export interface Poi {
 }
 
 /** Hospedagens e lugares para comer do OpenStreetMap ao longo da rota (gerado por scripts/fetch-osm.mjs). */
-export interface OsmPlace { id: string; name: string; kind: string; cat: 'pernoite' | 'alimentacao'; coords: LatLng; phone?: string; hours?: string; cuisine?: string; place?: string; plans: Partial<Record<PlanId, DayNum[]>> }
+export interface OsmPlace { id: string; name: string; kind: string; cat: 'pernoite' | 'alimentacao' | 'abastecimento'; coords: LatLng; brand?: string; phone?: string; hours?: string; cuisine?: string; place?: string; plans: Partial<Record<PlanId, DayNum[]>> }
 export const OSM_DATE: string = osm.date
 export const OSM_PLACES = osm.places as unknown as OsmPlace[]
 const near = (a: LatLng, b: LatLng) => Math.abs(a[0] - b[0]) < 0.001 && Math.abs(a[1] - b[1]) < 0.001 // ~100 m
@@ -139,10 +139,12 @@ export function planPoints(plan: PlanId): Poi[] {
   })))
   // lugares do OpenStreetMap, sem repetir os que já estão na lista curada
   const curated = [...base.map(p => p.coords), ...LODGES.map(x => x.coords)]
-  const extra: Poi[] = OSM_PLACES.filter(o => o.plans[plan] && !curated.some(c => near(c, o.coords))).map(o => ({
+  // ignora cadastros que ainda não existem ou já fecharam, como "(Futuro) ..." ou "... (fechado)"
+  const gone = /futur|fechad|desativad|em constru|abandon/i
+  const extra: Poi[] = OSM_PLACES.filter(o => o.plans[plan] && !gone.test(o.name) && !curated.some(c => near(c, o.coords))).map(o => ({
     id: o.id, name: o.name, category: o.cat, coords: o.coords, phone: o.phone, hours: o.hours, days: o.plans[plan]!, osm: true,
     place: [o.kind, o.place].filter(Boolean).join(' · '),
-    description: `${o.cuisine ? `Cozinha: ${o.cuisine}. ` : ''}Dados do OpenStreetMap: confirme se está aberto${o.cat === 'pernoite' ? ', preço e vaga para a van' : ''}.`,
+    description: `${o.cuisine ? `Cozinha: ${o.cuisine}. ` : ''}${o.brand ? `Bandeira ${o.brand}. ` : ''}Dados do OpenStreetMap: confirme se está aberto${o.cat === 'pernoite' ? ', preço e vaga para a van' : o.cat === 'abastecimento' ? ' e o preço do diesel' : ''}.`,
   }))
   return [...base, ...lodging, ...extra]
 }

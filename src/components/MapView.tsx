@@ -40,11 +40,10 @@ function Controller({ focus }: { focus: Focus }) {
     // zoom suave até o destino; o topo tem a barra e os chips, embaixo pode ter o cartão do dia
     // no computador o cartão fica no canto inferior esquerdo: reserva a esquerda em vez de embaixo
     const wide = map.getSize().x >= 700, pad = focus.padBottom ?? 0
-    // no computador testa as duas posições (rota ao lado do cartão ou acima dele) e fica com a que dá mais zoom
     const side = { paddingTopLeft: L.point(430, 140), paddingBottomRight: L.point(70, 30) }
     const above = { paddingTopLeft: L.point(40, 140), paddingBottomRight: L.point(70, pad + 30) }
-    const zoomFor = (o: typeof side) => map.getBoundsZoom(L.latLngBounds(focus.points), false, o.paddingTopLeft.add(o.paddingBottomRight))
-    const opts = { ...(wide && pad && zoomFor(side) > zoomFor(above) ? side : above), duration: 0.9 }
+    // o cartão do dia é alto no computador (abastecer, almoço e pernoite): lá a rota fica sempre ao lado dele
+    const opts = { ...(wide && pad ? side : above), duration: 0.9 }
     if (focus.points.length === 1) {
       const z = Math.max(map.getZoom(), 14)
       // centraliza um pouco acima do meio quando há cartão embaixo
@@ -77,18 +76,19 @@ function PoiMarker({ p, openId, nonce }: { p: Poi; openId?: string; nonce: numbe
 const selectedRadius = (sel: boolean) => sel ? 9 : 5
 
 /** Pontos de destaque do dia escolhido: pernoite e opções de almoço, sempre visíveis e com rótulo. */
-export interface Highlight { poi: Poi; kind: 'pernoite' | 'almoco'; n?: number; label: string }
-const HL = { pernoite: { color: '#a142f4', letter: '🛏' }, almoco: { color: '#e8710a', letter: '' } }
+export interface Highlight { poi: Poi; kind: 'pernoite' | 'almoco' | 'posto'; n?: number; label: string }
+const HL = { pernoite: { color: '#a142f4', letter: '🛏', name: 'Pernoite' }, almoco: { color: '#e8710a', letter: '', name: 'Almoço' }, posto: { color: '#1e8e3e', letter: '', name: 'Abastecer' } }
 function HighlightMarker({ h, openId, nonce }: { h: Highlight; openId?: string; nonce: number }) {
   const [ref, setRef] = useState<L.Marker | null>(null)
   useEffect(() => { if (ref && openId === h.poi.id) ref.openPopup() }, [ref, openId, nonce, h.poi.id])
   const st = HL[h.kind], p = h.poi
   return (
-    <Marker ref={setRef} position={p.coords} icon={pin(st.color, h.n ? String(h.n) : st.letter, 32)} zIndexOffset={2000} title={p.name}>
-      <Tooltip permanent direction="right" offset={[16, 0]} className="map-label">{h.label}</Tooltip>
+    <Marker ref={setRef} position={p.coords} icon={pin(st.color, h.n ? String(h.n) : st.letter, h.n === 1 ? 32 : 26)} zIndexOffset={h.n === 1 ? 2100 : 2000} title={p.name}>
+      {/* só a 1ª opção de cada tipo tem rótulo fixo; as outras mostram ao passar o mouse, para não poluir o mapa */}
+      <Tooltip permanent={h.n === 1} direction="right" offset={[16, 0]} className="map-label">{h.label}</Tooltip>
       <Popup autoPan>
         <strong className="text-base">{p.name}</strong>
-        <p className="text-ink-2">{h.kind === 'pernoite' ? 'Pernoite' : `Almoço · opção ${h.n}`} · {p.place}</p>
+        <p className="text-ink-2">{st.name} · opção {h.n} · {p.place}</p>
         <p>{p.description}</p>
         {p.phone && <p><a href={`tel:${p.phone.replace(/[^+\d]/g, '')}`}>{p.phone}</a></p>}
         {p.hours && <p className="text-xs text-muted">Horário (OSM): {p.hours}</p>}

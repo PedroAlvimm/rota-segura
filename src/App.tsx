@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, BedDouble, Car, Clock, Layers, Map as MapIcon, Menu, Moon, Route, Sun, Utensils, X } from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { AlertTriangle, BedDouble, Car, Clock, Fuel, Layers, Map as MapIcon, Menu, Moon, Route, Sun, Utensils, X } from 'lucide-react'
 import MapView, { TILE_NAMES, type Focus, type Highlight, type TileName } from './components/MapView'
 import { lunchOptions, type LunchOption } from './lib/lunch'
-import { byCity, CITIES } from './data/lodging'
+import { fuelOptions, lodgingOptions } from './lib/stops'
+import { CITIES } from './data/lodging'
 import { dayTiming } from './lib/timing'
 import ItineraryPanel from './components/ItineraryPanel'
 import AlertsPanel from './components/AlertsPanel'
@@ -55,18 +56,19 @@ export default function App() {
   const shownPois = planPois.filter(p => !selected || p.days.includes(selected))
   const lineOf = (d: Day) => routes[d.day]?.line ?? d.waypoints.map(p => p.coords)
   const lunchFor = (d: Day): LunchOption[] => lunchOptions(d, lineOf(d), planPois, settings)
-  const hotelFor = (d: Day): Poi | undefined => {
-    if (!d.night) return
-    const list = byCity(d.night), x = list.find(l => l.id === data.lodging?.[d.night!]) ?? list[0]
-    return planPois.find(p => p.id === x?.id)
-  }
+  const hotelsFor = (d: Day): Poi[] => lodgingOptions(d, planPois, data.lodging ?? {})
+  const hotelFor = (d: Day): Poi | undefined => hotelsFor(d)[0]
   const day = selected ? days[selected - 1] : undefined
   const lunch = useMemo(() => day ? lunchFor(day) : [], [day, routes, planPois, settings]) // eslint-disable-line react-hooks/exhaustive-deps
-  const hotel = day && hotelFor(day)
-  const highlights: Highlight[] = day ? [
-    ...lunch.map((o, i) => ({ poi: o.poi, kind: 'almoco' as const, n: i + 1, label: `${i + 1} · ${o.poi.name}` })),
-    ...(hotel ? [{ poi: hotel, kind: 'pernoite' as const, label: `Pernoite · ${hotel.name}` }] : []),
-  ] : []
+  const fuel = useMemo(() => day ? fuelOptions(day, lineOf(day), planPois, settings) : [], [day, routes, planPois, settings]) // eslint-disable-line react-hooks/exhaustive-deps
+  const hotels = day ? hotelsFor(day) : []
+  // um ponto pode aparecer em duas listas (posto com restaurante): fica só na primeira
+  const seen = new Set<string>()
+  const highlights: Highlight[] = (day ? [
+    ...fuel.map((o, i) => ({ poi: o.poi, kind: 'posto' as const, n: i + 1, label: `Abastecer · ${o.poi.name}` })),
+    ...lunch.map((o, i) => ({ poi: o.poi, kind: 'almoco' as const, n: i + 1, label: `Almoço · ${o.poi.name}` })),
+    ...hotels.map((p, i) => ({ poi: p, kind: 'pernoite' as const, n: i + 1, label: `Pernoite · ${p.name}` })),
+  ] : []).filter(h => !seen.has(h.poi.id) && !!seen.add(h.poi.id))
   const CARD = 400 // altura aproximada do cartão do dia sobre o mapa (com saída ideal, almoço e pernoite)
   const go = (points: Focus['points'], poiId?: string, padBottom = 0) => setFocus(f => ({ points, poiId, padBottom, nonce: f.nonce + 1 }))
 
@@ -114,7 +116,7 @@ export default function App() {
             choose={(c, id) => setData(d => ({ ...d, lodging: { ...d.lodging, [c]: id } }))}
             onFocus={id => { const p = planPois.find(x => x.id === id); if (p) focusPoi(p) }} />}
           {panelTab === 'roteiro' && <ItineraryPanel settings={settings} setSettings={setSettings} chosen={data.lodging ?? {}} onLodging={() => setTab('pousadas')} plan={plan} days={days} routes={routes} selected={selected}
-            onFocusDay={d => pickDay(d.day)} onFocusPoi={focusPoi} lunchFor={lunchFor} hotelFor={hotelFor} onFocusStop={focusStop}
+            onFocusDay={d => pickDay(d.day)} onFocusPoi={focusPoi} lunchFor={lunchFor} fuelFor={d => fuelOptions(d, lineOf(d), planPois, settings)} hotelsFor={hotelsFor} onFocusStop={focusStop}
             progress={progress} setProgress={(day, i) => { setProgress(s => ({ ...s, [`${plan}-${day}`]: i })); setNext(undefined) }} onNext={showNext} />}
           {panelTab === 'alertas' && <AlertsPanel pois={planPois} onFocusPoi={focusPoi} checks={data.checks}
             toggle={i => setData(d => ({ ...d, checks: d.checks.includes(i) ? d.checks.filter(x => x !== i) : [...d.checks, i] }))} />}
@@ -180,24 +182,11 @@ export default function App() {
                   <p className="text-xs text-muted">Sol {hhmm(t.rise)}–{hhmm(t.set)}{t.idealDark ? ` · ~${t.idealDark} min no escuro, de madrugada` : ' · tudo na luz do dia'}</p>
                 </div>
               </div>) })()}
-            <p className="mt-3 mb-1 flex items-center gap-1.5 text-xs font-medium text-muted"><Utensils size={13} />Almoço · passando entre ~11h e 13h30</p>
-            <ul>
-              {lunch.map((o, i) => (
-                <li key={o.poi.id}><button onClick={() => focusStop(day, o.poi)} className="flex min-h-11 w-full items-center gap-3 rounded-lg px-1 text-left hover:bg-surface-2">
-                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#e8710a] text-xs font-bold text-white">{i + 1}</span>
-                  <span className="min-w-0 flex-1"><span className="block truncate text-sm">{o.poi.name}</span><span className="block truncate text-xs text-muted">{o.poi.place}</span></span>
-                  <span className="shrink-0 text-xs text-muted">~{hhmm(o.eta)}</span>
-                </button></li>
-              ))}
-              {lunch.length < 3 && <li className="py-1 text-xs text-subtle">{lunch.length ? 'Só achei essas opções no trecho.' : 'Nenhum restaurante cadastrado no trecho do almoço.'} A lista aumenta quando a busca no OpenStreetMap terminar.</li>}
-            </ul>
-            <p className="mt-2 mb-1 flex items-center gap-1.5 text-xs font-medium text-muted"><BedDouble size={13} />{hotel ? `Pernoite · ${CITIES[day.night!]}` : 'Fim da viagem'}</p>
-            {hotel
-              ? <button onClick={() => focusStop(day, hotel)} className="flex min-h-11 w-full items-center gap-3 rounded-lg px-1 text-left hover:bg-surface-2">
-                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#a142f4] text-xs text-white">🛏</span>
-                  <span className="min-w-0 flex-1"><span className="block truncate text-sm">{hotel.name}</span><span className="block truncate text-xs text-muted">{hotel.badge}</span></span>
-                </button>
-              : <p className="px-1 text-sm">Chegada em {day.waypoints[day.waypoints.length - 1].name}.</p>}
+            <StopList title="Abastecer · espalhados no dia" icon={<Fuel size={13} />} color="#1e8e3e" items={fuel.map(o => ({ poi: o.poi, right: `~${hhmm(o.eta)}` }))} onPick={p => focusStop(day, p)} />
+            <StopList title="Almoço · passando entre ~11h e 13h30" icon={<Utensils size={13} />} color="#e8710a" items={lunch.map(o => ({ poi: o.poi, right: `~${hhmm(o.eta)}` }))} onPick={p => focusStop(day, p)} />
+            {day.night
+              ? <StopList title={`Pernoite · ${CITIES[day.night]}`} icon={<BedDouble size={13} />} color="#a142f4" items={hotels.map(p => ({ poi: p, sub: p.badge }))} onPick={p => focusStop(day, p)} />
+              : <><p className="mt-3 mb-1 flex items-center gap-1.5 text-xs font-medium text-muted"><BedDouble size={13} />Fim da viagem</p><p className="px-1 text-sm">Chegada em {day.waypoints[day.waypoints.length - 1].name}.</p></>}
           </section>
         )}
       </main>
@@ -208,5 +197,24 @@ export default function App() {
         </button>)}
       </nav>
     </div>
+  )
+}
+
+/** Uma seção do cartão do dia: até 3 opções numeradas (abastecer, almoço ou pernoite). */
+function StopList({ title, icon, color, items, onPick }: { title: string; icon: ReactNode; color: string; items: { poi: Poi; right?: string; sub?: string }[]; onPick: (p: Poi) => void }) {
+  return (
+    <>
+      <p className="mt-3 mb-1 flex items-center gap-1.5 text-xs font-medium text-muted">{icon}{title}</p>
+      <ul>
+        {items.map(({ poi, right, sub }, i) => (
+          <li key={poi.id}><button onClick={() => onPick(poi)} className="flex min-h-11 w-full items-center gap-3 rounded-lg px-1 text-left hover:bg-surface-2">
+            <span className="grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold text-white" style={{ background: color }}>{i + 1}</span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-sm">{poi.name}</span><span className="block truncate text-xs text-muted">{sub ?? poi.place}</span></span>
+            {right && <span className="shrink-0 text-xs text-muted">{right}</span>}
+          </button></li>
+        ))}
+        {items.length < 3 && <li className="py-1 text-xs text-subtle">{items.length ? `Só ${items.length === 1 ? 'essa opção' : 'essas opções'} por enquanto.` : 'Nenhuma opção cadastrada neste trecho ainda.'} Mais opções chegam com a busca no OpenStreetMap.</li>}
+      </ul>
+    </>
   )
 }

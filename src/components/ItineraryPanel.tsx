@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { AlertTriangle, Check, ChevronDown, Crosshair, ExternalLink, MapPin, Moon, Navigation, Settings2, Sun } from 'lucide-react'
-import { CITIES, byCity } from '../data/lodging'
+import { CITIES } from '../data/lodging'
 import { hhmm } from '../lib/sun'
 import { dayTiming } from '../lib/timing'
 import type { Settings } from '../lib/storage'
@@ -13,9 +13,9 @@ interface Props {
   plan: PlanId; days: Day[]; routes: Partial<Record<number, RoadRoute>>
   selected: DayNum | 0; onFocusDay: (d: Day) => void; onFocusPoi: (p: Poi) => void
   progress: Record<string, number>; setProgress: (day: DayNum, i: number) => void; onNext: (d: Day) => void
-  lunchFor: (d: Day) => LunchOption[]; hotelFor: (d: Day) => Poi | undefined; onFocusStop: (d: Day, p: Poi) => void
+  lunchFor: (d: Day) => LunchOption[]; fuelFor: (d: Day) => LunchOption[]; hotelsFor: (d: Day) => Poi[]; onFocusStop: (d: Day, p: Poi) => void
 }
-export default function ItineraryPanel({ plan, days, routes, selected, onFocusDay, onFocusPoi, progress, setProgress, onNext, settings, setSettings, chosen, onLodging, lunchFor, onFocusStop }: Props) {
+export default function ItineraryPanel({ plan, days, routes, selected, onFocusDay, onFocusPoi, progress, setProgress, onNext, settings, setSettings, onLodging, lunchFor, fuelFor, hotelsFor, onFocusStop }: Props) {
   const [openDay, setOpenDay] = useState<number>(selected || 0)
   return (
     <div className="space-y-4">
@@ -36,8 +36,6 @@ export default function ItineraryPanel({ plan, days, routes, selected, onFocusDa
       {days.map(d => {
         const road = routes[d.day]
         const t = dayTiming(d, settings), { arrival, date, rise, set, dark } = t
-        const night = d.night ? byCity(d.night) : []
-        const hotel = night.find(x => x.id === chosen[d.night!]) ?? night[0]
         const idx = Math.min(progress[`${plan}-${d.day}`] ?? 1, d.waypoints.length)
         const next = d.waypoints[idx]
         const isOpen = openDay === d.day
@@ -80,14 +78,21 @@ export default function ItineraryPanel({ plan, days, routes, selected, onFocusDa
                   </ul>
                 ) : null}
 
-                <div>
-                  <p className="mb-1 text-xs text-subtle">Almoço (passando entre ~11h e 13h30)</p>
-                  <ul>{lunchFor(d).map((o, i) => (
-                    <li key={o.poi.id}><button onClick={() => onFocusStop(d, o.poi)} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-1 text-left hover:bg-surface-2">
-                      <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[#e8710a] text-[10px] font-bold text-white">{i + 1}</span><span className="flex-1 truncate">{o.poi.name}</span><span className="shrink-0 text-xs text-subtle">~{hhmm(o.eta)}</span>
-                    </button></li>
-                  ))}</ul>
-                </div>
+                {([
+                  ['Abastecer (3 opções no dia)', '#1e8e3e', fuelFor(d).map(o => ({ poi: o.poi, right: `~${hhmm(o.eta)}` }))],
+                  ['Almoço (passando entre ~11h e 13h30)', '#e8710a', lunchFor(d).map(o => ({ poi: o.poi, right: `~${hhmm(o.eta)}` }))],
+                  ...(d.night ? [[`Pernoite · ${CITIES[d.night]}`, '#a142f4', hotelsFor(d).map(p => ({ poi: p, right: p.badge?.split(' · ')[0] }))]] : []),
+                ] as [string, string, { poi: Poi; right?: string }[]][]).map(([title, color, items]) => (
+                  <div key={title}>
+                    <p className="mb-1 text-xs text-subtle">{title}</p>
+                    <ul>{items.map(({ poi, right }, i) => (
+                      <li key={poi.id}><button onClick={() => onFocusStop(d, poi)} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-1 text-left hover:bg-surface-2">
+                        <span className="grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-bold text-white" style={{ background: color }}>{i + 1}</span><span className="flex-1 truncate">{poi.name}</span><span className="shrink-0 text-xs text-subtle">{right}</span>
+                      </button></li>
+                    ))}
+                    {!items.length && <li className="text-xs text-subtle">Nenhuma opção cadastrada ainda.</li>}</ul>
+                  </div>
+                ))}
                 <div>
                   <p className="mb-1 text-xs text-subtle">Paradas</p>
                   <ul>
@@ -99,10 +104,7 @@ export default function ItineraryPanel({ plan, days, routes, selected, onFocusDa
                   </ul>
                 </div>
 
-                {hotel && <button onClick={onLodging} className="flex w-full items-center gap-2 rounded-lg bg-surface-2 p-2.5 text-left">
-                  <span className="min-w-0 flex-1"><span className="block text-xs text-muted">{chosen[d.night!] ? 'Pernoite' : 'Pernoite sugerido'} · {CITIES[d.night!]}</span><span className="block truncate font-medium">{hotel.name}</span></span>
-                  <span className="text-xs text-muted">★ {hotel.rating.toFixed(1).replace('.', ',')}</span>
-                </button>}
+                {d.night && <button onClick={onLodging} className="text-xs font-medium text-accent">Escolher pousada e ver todas as opções →</button>}
 
                 <details className="group">
                   <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 font-medium text-accent"><Navigation size={15} />Modo GPS trecho a trecho<ChevronDown size={15} className="ml-auto transition group-open:rotate-180" /></summary>
