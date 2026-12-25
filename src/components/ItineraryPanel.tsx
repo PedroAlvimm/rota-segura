@@ -7,6 +7,7 @@ import type { Settings } from '../lib/storage'
 import { CATEGORIES, POIS, ROUTE_COLORS, type Day, type DayNum, type PlanId, type Poi } from '../data/routeData'
 import type { RoadRoute } from '../lib/osrm'
 import type { LunchOption } from '../lib/lunch'
+import InstallHint from './InstallHint'
 
 interface Props {
   settings: Settings; setSettings: (s: Settings) => void; chosen: Record<string, string>; onLodging: () => void
@@ -14,18 +15,20 @@ interface Props {
   selected: DayNum | 0; onFocusDay: (d: Day) => void; onFocusPoi: (p: Poi) => void
   progress: Record<string, number>; setProgress: (day: DayNum, i: number) => void; onNext: (d: Day) => void
   lunchFor: (d: Day) => LunchOption[]; fuelFor: (d: Day) => LunchOption[]; hotelsFor: (d: Day) => Poi[]; onFocusStop: (d: Day, p: Poi) => void
+  tripDay?: DayNum; onStart: (d: DayNum) => void
 }
-export default function ItineraryPanel({ plan, days, routes, selected, onFocusDay, onFocusPoi, progress, setProgress, onNext, settings, setSettings, onLodging, lunchFor, fuelFor, hotelsFor, onFocusStop }: Props) {
+export default function ItineraryPanel({ plan, days, routes, selected, onFocusDay, onFocusPoi, progress, setProgress, onNext, settings, setSettings, onLodging, lunchFor, fuelFor, hotelsFor, onFocusStop, tripDay, onStart }: Props) {
   const [openDay, setOpenDay] = useState<number>(selected || 0)
   return (
     <div className="space-y-4">
+      <InstallHint />
       <details className="group rounded-xl ring-1 ring-line">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm text-muted">
           <Settings2 size={15} />Saída {settings.date.split('-').reverse().slice(0, 2).join('/')} · {settings.speed} km/h · paradas {hhmm(settings.stops)}
           <ChevronDown size={15} className="ml-auto transition group-open:rotate-180" />
         </summary>
-        <div className="grid grid-cols-3 gap-2 px-3 pb-3 text-xs text-muted">
-          <label>Data de saída<input type="date" value={settings.date} onChange={e => e.target.value && setSettings({ ...settings, date: e.target.value })} /></label>
+        <div className="grid grid-cols-2 gap-2 px-3 pb-3 text-xs text-muted">
+          <label className="col-span-2">Data de saída<input type="date" value={settings.date} onChange={e => e.target.value && setSettings({ ...settings, date: e.target.value })} /></label>
           <label>Média (km/h)<select value={settings.speed} onChange={e => setSettings({ ...settings, speed: +e.target.value })}>{[60, 65, 70, 75, 80].map(v => <option key={v}>{v}</option>)}</select></label>
           <label>Paradas/dia<select value={settings.stops} onChange={e => setSettings({ ...settings, stops: +e.target.value })}>{[0.75, 1, 1.25, 1.5, 2].map(v => <option key={v} value={v}>{hhmm(v)}</option>)}</select></label>
         </div>
@@ -44,7 +47,7 @@ export default function ItineraryPanel({ plan, days, routes, selected, onFocusDa
             <button onClick={() => setOpenDay(isOpen ? 0 : d.day)} aria-expanded={isOpen} className="flex w-full items-center gap-3 p-3 text-left">
               <span className="grid size-9 shrink-0 place-items-center rounded-full text-sm font-bold text-on-accent" style={{ background: ROUTE_COLORS[d.day] }}>{d.day}</span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold">{d.title}</span>
+                <span className="block leading-tight font-semibold">{d.title}</span>
                 <span className="block text-xs text-muted">{d.km} km · <b className="font-medium text-ink-2">sair ~{hhmm(t.ideal)}</b> → chega ~{hhmm(t.idealArrival)}</span>
               </span>
               {t.idealDark > 0
@@ -55,6 +58,7 @@ export default function ItineraryPanel({ plan, days, routes, selected, onFocusDa
 
             {isOpen && (
               <div className="space-y-3 border-t border-line p-3 text-sm">
+                <button onClick={() => onStart(d.day)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-accent font-medium text-on-accent"><Navigation size={16} />{tripDay === d.day ? 'Ver a viagem ao vivo' : `Iniciar o Dia ${d.day} com GPS`}</button>
                 <p className="text-xs text-muted">
                   {date.split('-').reverse().join('/')} · sol ~{hhmm(rise)}–{hhmm(set)}
                   {road && <> · OSRM {Math.round(road.km)} km, {road.hours.toFixed(1).replace('.', ',')} h</>}
@@ -104,7 +108,7 @@ export default function ItineraryPanel({ plan, days, routes, selected, onFocusDa
                   </ul>
                 </div>
 
-                {d.night && <button onClick={onLodging} className="text-xs font-medium text-accent">Escolher pousada e ver todas as opções →</button>}
+                {d.night && <button onClick={onLodging} className="min-h-11 text-left text-sm font-medium text-accent">Escolher pousada e ver todas as opções →</button>}
 
                 <details className="group">
                   <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 font-medium text-accent"><Navigation size={15} />Modo GPS trecho a trecho<ChevronDown size={15} className="ml-auto transition group-open:rotate-180" /></summary>
@@ -119,7 +123,7 @@ export default function ItineraryPanel({ plan, days, routes, selected, onFocusDa
                     </div>
                   ) : <p className="text-ok">Etapa concluída.</p>}
                   <ol className="mt-2 space-y-0.5 text-xs">{d.waypoints.map((p, i) => <li key={p.name} className={i < idx ? 'text-subtle line-through' : i === idx ? 'font-semibold text-accent' : 'text-muted'}>{i + 1}. {p.name}</li>)}</ol>
-                  <button onClick={() => setProgress(d.day, 1)} className="mt-1 min-h-9 text-xs text-subtle underline">Recomeçar etapa</button>
+                  <button onClick={() => setProgress(d.day, 1)} className="mt-1 min-h-11 text-xs text-subtle underline">Recomeçar etapa</button>
                 </details>
 
                 <button onClick={() => onFocusDay(d)} className="flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-surface-2 font-medium hover:bg-surface-3"><Crosshair size={15} />Ver dia no mapa</button>

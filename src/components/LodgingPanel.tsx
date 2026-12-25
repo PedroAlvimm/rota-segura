@@ -52,8 +52,8 @@ function AllOnRoute({ plan, onFocus }: { plan: PlanId; onFocus: (id: string) => 
                         <span className="block truncate text-sm">{p.name}</span>
                         <span className="block text-xs text-subtle">{p.place.split(' · ')[0]} · {km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1).replace('.', ',')} km`} da parada</span>
                       </button>
-                      {p.phone && <a aria-label={`Ligar para ${p.name}`} href={`tel:${p.phone.replace(/[^+\d]/g, '')}`} className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-2"><Phone size={14} /></a>}
-                      <button aria-label="Ver no mapa" onClick={() => onFocus(p.id)} className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-2"><MapPin size={14} /></button>
+                      {p.phone && <a aria-label={`Ligar para ${p.name}`} href={`tel:${p.phone.replace(/[^+\d]/g, '')}`} className="grid size-11 shrink-0 place-items-center rounded-lg bg-surface-2"><Phone size={14} /></a>}
+                      <button aria-label="Ver no mapa" onClick={() => onFocus(p.id)} className="grid size-11 shrink-0 place-items-center rounded-lg bg-surface-2"><MapPin size={14} /></button>
                     </li>
                   ))}</ul>
                 </div>
