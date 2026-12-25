@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { AlertTriangle, BedDouble, Car, ChevronDown, Fuel, Layers, LocateFixed, Map as MapIcon, Menu, Moon, Navigation, Route, Sun, Utensils, X } from 'lucide-react'
+import { AlertTriangle, BedDouble, Car, ChevronDown, Download, Fuel, Layers, LocateFixed, Map as MapIcon, Menu, Moon, Navigation, Route, Sun, Utensils, X } from 'lucide-react'
 import MapView, { TILE_NAMES, type Focus, type Highlight, type TileName } from './components/MapView'
 import { lunchOptions, type LunchOption } from './lib/lunch'
 import { fuelOptions, lodgingOptions } from './lib/stops'
@@ -9,6 +9,7 @@ import ItineraryPanel from './components/ItineraryPanel'
 import AlertsPanel from './components/AlertsPanel'
 import FuelTracker from './components/FuelTracker'
 import LodgingPanel from './components/LodgingPanel'
+import { useInstall } from './lib/install'
 import TripCard from './components/TripCard'
 import { useAwake, useGps, useNow } from './lib/geo'
 import { dayForDate, poisOnRoute, readTrip, tripStatus, type Trip } from './lib/trip'
@@ -146,6 +147,7 @@ export default function App() {
     ...lunch.map((o, i) => ({ poi: o.poi, kind: 'almoco' as const, n: i + 1, label: `Almoço · ${o.poi.name}` })),
     ...hotels.map((p, i) => ({ poi: p, kind: 'pernoite' as const, n: i + 1, label: `Pernoite · ${p.name}` })),
   ] : []).filter(h => !seen.has(h.poi.id) && !!seen.add(h.poi.id))
+  const { show: canInstall, ready: installReady, install } = useInstall()
   const [mini, setMini] = useState(false) // cartão do dia recolhido: sobra mais mapa no celular
   const mapBox = useRef<HTMLElement>(null)
   const cardPad = (small = mini) => small ? 90 : 400 // altura aproximada do cartão do dia; o mapa limita ao espaço real
@@ -251,7 +253,10 @@ export default function App() {
         </div>
 
         {!trip && !day && (
-          <button onClick={() => startTrip(dayForDate(days, settings))} className="absolute bottom-8 left-1/2 z-[1000] flex min-h-12 -translate-x-1/2 items-center gap-2 rounded-full bg-accent px-6 font-medium whitespace-nowrap text-on-accent shadow-float"><Navigation size={18} />Iniciar viagem</button>
+          <div className="pointer-events-none absolute inset-x-0 bottom-8 z-[1000] flex flex-col items-center gap-3">
+            {canInstall && <button onClick={() => installReady ? install() : setTab('roteiro')} className="pointer-events-auto flex min-h-11 items-center gap-2 rounded-full bg-surface px-5 text-sm font-medium text-accent shadow-float tab:hidden"><Download size={16} />Instalar no celular</button>}
+            <button onClick={() => startTrip(dayForDate(days, settings))} className="pointer-events-auto flex min-h-12 items-center gap-2 rounded-full bg-accent px-6 font-medium whitespace-nowrap text-on-accent shadow-float"><Navigation size={18} />Iniciar viagem</button>
+          </div>
         )}
         {day && (
           <section aria-label={trip?.day === day.day ? 'Viagem em andamento' : `Resumo do dia ${day.day}`} className={`${mini ? trip?.day === day.day ? 'short:w-72' : 'short:w-60' : 'short:w-80'} absolute inset-x-3 bottom-3 z-[1000] max-h-[45%] overflow-y-auto overscroll-contain rounded-2xl bg-surface p-4 shadow-float @3xl:right-auto @3xl:max-h-[calc(100%-170px)] @3xl:w-96 short:right-auto short:max-h-[calc(100%-8rem)]`}>
