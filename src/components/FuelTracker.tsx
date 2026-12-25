@@ -65,7 +65,7 @@ export default function FuelTracker({ data, setData, totalKm }: { data: Data; se
         <h2 className="col-span-2 text-lg font-bold">{editing ? 'Editar abastecimento' : 'Novo abastecimento'}</h2>
         <div className="col-span-2"><Field label="Local / posto"><input list="postos" value={form.place} onChange={e => setForm({ ...form, place: e.target.value })} /></Field>
           <datalist id="postos">{POIS.filter(p => p.category === 'abastecimento').map(p => <option key={p.id} value={p.name} />)}</datalist></div>
-        <Field label="Dia"><select value={form.day} onChange={e => setForm({ ...form, day: e.target.value })}>{['Dia 1', 'Dia 2', 'Dia 3', 'Dia 4', 'Volta'].map(o => <option key={o}>{o}</option>)}</select></Field>
+        <Field label="Dia"><select value={form.day} onChange={e => setForm({ ...form, day: e.target.value })}>{['Dia 1', 'Dia 2', 'Dia 3', 'Dia 4', 'Dia 5', 'Dia 6', 'Volta'].map(o => <option key={o}>{o}</option>)}</select></Field>
         <Field label="Hodômetro (km, opcional)"><input inputMode="numeric" value={form.odometer} onChange={e => setForm({ ...form, odometer: e.target.value })} /></Field>
         <Field label="Litros"><input inputMode="decimal" value={form.liters} onChange={e => setForm({ ...form, liters: e.target.value })} /></Field>
         <Field label="Valor total (R$)"><input inputMode="decimal" value={form.total} onChange={e => setForm({ ...form, total: e.target.value })} /></Field>

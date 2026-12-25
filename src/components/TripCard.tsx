@@ -20,10 +20,10 @@ const isKind = (c: Category, k: Kind) => k === 'alertas' ? c === 'perigo' || c =
 
 interface Props {
   day: Day; status?: Status; gps: GpsState; speed: number | null; stale: number; road: boolean
-  mini: boolean; onMini: () => void; onEnd: () => void; onRetry: () => void; onPick: (p: Poi) => void; onReplan: () => void
+  mini: boolean; onMini: () => void; onEnd: () => void; onRetry: () => void; onPick: (p: Poi) => void; onReplan: () => void; onSleep: () => void
 }
 /** Cartão da viagem em andamento: ritmo contra o plano, limites do dia e o que vem pela frente. */
-export default function TripCard({ day, status: s, gps, speed, stale, road, mini, onMini, onEnd, onRetry, onPick, onReplan }: Props) {
+export default function TripCard({ day, status: s, gps, speed, stale, road, mini, onMini, onEnd, onRetry, onPick, onReplan, onSleep }: Props) {
   const [kind, setKind] = useState<Kind>('abastecimento')
   const [more, setMore] = useState(false)
   const [town, setTown] = useState<string>() // cidade do limite estourado: mostra só onde dormir nela
@@ -115,6 +115,7 @@ export default function TripCard({ day, status: s, gps, speed, stale, road, mini
           {!list.length && <li className="py-2 text-sm text-muted">Nada cadastrado até o fim do dia.</li>}
         </ul>
         {!more && list.length > 4 && <button onClick={() => setMore(true)} className="min-h-11 text-sm font-medium text-accent">Ver mais</button>}
+        {!live.arrived && live.km > 50 && live.left > 10 && <button onClick={onSleep} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-surface-2 text-sm font-medium text-accent hover:bg-surface-3"><BedDouble size={16} />Vamos dormir por aqui hoje</button>}
         {!road && <p className="mt-2 text-xs text-warn">O traçado das rodovias ainda não foi baixado, então as distâncias são aproximadas. Abram o app com internet uma vez.</p>}
         <p className="mt-2 flex gap-1.5 text-xs text-subtle"><LocateFixed size={13} className="mt-0.5 shrink-0" />O app não envia sua posição a ninguém. Deixe o app aberto: com a tela apagada o GPS pausa.</p>
       </>}

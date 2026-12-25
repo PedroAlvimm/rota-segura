@@ -36,7 +36,7 @@ export const oneOf = <T,>(...options: T[]) => (x: unknown): T => { need(options.
 export function readSettings(x: unknown): Settings {
   need(isObj(x) && str(x.date) && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && !Number.isNaN(Date.parse(x.date)) && num(x.speed, 120) && x.speed >= 40 && num(x.stops, 8), 'Ajuste')
   const departs: Record<number, number> = {}
-  if (isObj(x.departs)) for (const [k, v] of Object.entries(x.departs)) if (/^[1-4]$/.test(k) && num(v, 23.99)) departs[+k] = v
+  if (isObj(x.departs)) for (const [k, v] of Object.entries(x.departs)) if (/^[1-6]$/.test(k) && num(v, 23.99)) departs[+k] = v
   return { date: x.date as string, speed: x.speed as number, stops: x.stops as number, departs }
 }
 export function readProgress(x: unknown): Record<string, number> {

@@ -31,12 +31,12 @@ const d2 = (a: LatLng, b: LatLng) => (a[0] - b[0]) ** 2 + ((a[1] - b[1]) * Math.
 
 /** Três hospedagens para a noite: as avaliadas da cidade (a escolhida primeiro) e, se faltar, as do OpenStreetMap mais perto. */
 export function lodgingOptions(d: Day, pois: Poi[], chosen: Record<string, string>, n = 3): Poi[] {
-  if (!d.night) return []
-  const rated = byCity(d.night).sort((a, b) => Number(b.id === chosen[d.night!]) - Number(a.id === chosen[d.night!]))
+  if (!d.night && !d.sleep) return []
+  const rated = (d.night ? byCity(d.night) : []).sort((a, b) => Number(b.id === chosen[d.night!]) - Number(a.id === chosen[d.night!]))
   const out = rated.map(x => pois.find(p => p.id === x.id)).filter((p): p is Poi => !!p).slice(0, n)
   if (out.length < n) {
     const end = d.waypoints[d.waypoints.length - 1].coords
-    const extra = pois.filter(p => p.osm && p.category === 'pernoite' && d2(p.coords, end) < (6 / 111) ** 2).sort((a, b) => d2(a.coords, end) - d2(b.coords, end))
+    const extra = pois.filter(p => p.osm && p.category === 'pernoite' && !/motel/i.test(p.name + p.place) && d2(p.coords, end) < (6 / 111) ** 2).sort((a, b) => d2(a.coords, end) - d2(b.coords, end))
     out.push(...extra.slice(0, n - out.length))
   }
   return out

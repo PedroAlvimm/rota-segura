@@ -23,6 +23,8 @@ Toque em **Iniciar viagem** no mapa. O app acompanha a posição do aparelho e m
 - os próximos postos, restaurantes, hospedagens e alertas, com distância e horário previsto;
 - aviso ao chegar a 10 km de um ponto de atenção ou perigo, e aviso de fora da rota.
 
+Se dormirem em outro lugar, abram o dia em **Roteiro → Dormir em outro lugar** (ou **Vamos dormir por aqui hoje**, na viagem ao vivo): os dias seguintes são refeitos dali, com postos, almoço e pousadas. Funciona sem internet.
+
 Se os horários mudarem, **Refazer o plano a partir daqui** recalcula as previsões; os limites e o pôr do sol continuam valendo.
 
 O app não envia a localização. As imagens do mapa da região na tela são baixadas do OpenStreetMap ou da Esri. O GPS só funciona com o app aberto em `https` (ou `localhost`) e com a tela acesa.
@@ -35,7 +37,7 @@ A publicação é feita pelo GitHub Pages a cada envio para o `main` (`.github/w
 
 ## Roteiro
 
-O app oferece dois planos. As partidas abaixo são as recomendadas para o fim de dezembro, a 70 km/h com 1h15 de paradas; o app recalcula para a data e o ritmo escolhidos, e a pessoa pode definir a própria hora de partida em cada dia.
+O app abre no plano de 4 dias, feito só com luz do dia, e oferece também o de 3 dias. As partidas abaixo são as recomendadas para o fim de dezembro, a 70 km/h com 1h15 de paradas; o app recalcula para a data e o ritmo escolhidos, e a pessoa pode definir a própria hora de partida em cada dia.
 
 **3 dias** (dias longos, com estrada no escuro de madrugada para cumprir os horários-limite)
 
@@ -45,7 +47,7 @@ O app oferece dois planos. As partidas abaixo são as recomendadas para o fim de
 | 2 | Ibotirama (BA) → Petrolina (PE) | ~885 km | 03h30 |
 | 3 | Petrolina (PE) → João Pessoa (PB) | ~830 km | 04h25 |
 
-**4 dias** (mais tranquilo, só com luz do dia): Santa Maria da Vitória, Morro do Chapéu e Salgueiro como pernoites, com 615 a 690 km por dia.
+**4 dias** (mais tranquilo, só com luz do dia): Santa Maria da Vitória, Morro do Chapéu e Salgueiro como pernoites, com 580 a 690 km por dia.
 
 ## Como rodar
 

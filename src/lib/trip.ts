@@ -16,7 +16,7 @@ export function readTrip(x: unknown): Trip | null {
   const t = x as Trip, n = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0
   const mark = (m?: Mark) => m === undefined || (m !== null && n(m.km) && n(m.at))
   const plan = t.plan ?? 'tres' // viagens iniciadas antes de haver escolha de plano
-  if (!['tres', 'morro'].includes(plan) || ![1, 2, 3, 4].includes(t.day) || (plan === 'tres' && t.day === 4) || !n(t.start) || !mark(t.from) || !mark(t.base)) throw new Error('Viagem inválida')
+  if (!['tres', 'morro'].includes(plan) || ![1, 2, 3, 4, 5, 6].includes(t.day) || !n(t.start) || !mark(t.from) || !mark(t.base)) throw new Error('Viagem inválida')
   return { ...t, plan }
 }
 export interface Fix { coords: LatLng; accuracy: number; speed: number | null; heading: number | null; at: number }

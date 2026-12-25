@@ -1,12 +1,14 @@
 import { useState, type ReactNode } from 'react'
-import { AlertTriangle, BedDouble, CalendarDays, Check, ChevronDown, ExternalLink, Fuel, Gauge, ListChecks, Map as MapIcon, MapPin, Navigation, Utensils } from 'lucide-react'
-import { CITIES } from '../data/lodging'
+import { AlertTriangle, BedDouble, CalendarDays, Check, ChevronDown, ExternalLink, Fuel, Gauge, ListChecks, Map as MapIcon, MapPin, Navigation, Route, Utensils } from 'lucide-react'
 import { hhmm, today } from '../lib/sun'
 import { dayTiming, duration, verdict } from '../lib/timing'
 import type { Settings } from '../lib/storage'
 import { CATEGORIES, POIS, ROUTE_COLORS, type Day, type DayNum, type PlanId, type Poi } from '../data/routeData'
 import type { LunchOption } from '../lib/lunch'
+import type { LatLng } from '../data/routeData'
+import { nightName, type Night, type Nights } from '../lib/replan'
 import Departure from './Departure'
+import NightStop from './NightStop'
 import InstallHint from './InstallHint'
 
 interface Props {
@@ -15,11 +17,12 @@ interface Props {
   selected: DayNum | 0; onFocusDay: (d: Day) => void; onFocusPoi: (p: Poi) => void
   progress: Record<string, number>; setProgress: (day: DayNum, i: number) => void; onNext: (d: Day) => void
   lunchFor: (d: Day) => LunchOption[]; fuelFor: (d: Day) => LunchOption[]; hotelsFor: (d: Day) => Poi[]; onFocusStop: (d: Day, p: Poi) => void
+  base: Day[]; findNight: (c: LatLng) => Night | null; onNights: (n: Nights) => void
   tripDay?: DayNum; onStart: (d: DayNum) => void; onDepart: (d: DayNum, hour?: number) => void
 }
 const dateLabel = (iso: string, long = false) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('pt-BR', { timeZone: 'UTC', weekday: long ? 'long' : 'short', day: 'numeric', month: long ? 'long' : 'short' })
 const PILL = { ok: 'bg-ok/10 text-ok', aviso: 'bg-warn/10 text-warn', problema: 'bg-danger/10 text-danger' }
-const PLAN_CHOICES: [PlanId, string, string][] = [['tres', '3 dias', 'Dias longos'], ['morro', '4 dias', 'Mais tranquilo']]
+const PLAN_CHOICES: [PlanId, string, string][] = [['morro', '4 dias', 'Só com luz do dia'], ['tres', '3 dias', 'Exige dirigir no escuro']]
 
 /** Seção que abre e fecha: fechada, mostra um resumo em uma linha. */
 function Section({ icon, title, hint, children }: { icon: ReactNode; title: string; hint: string; children: ReactNode }) {
@@ -45,11 +48,12 @@ function Places({ items, color, onPick }: { items: { poi: Poi; right?: string }[
   ))}</ul>
 }
 
-export default function ItineraryPanel({ plan, onPlan, days, selected, onFocusDay, onFocusPoi, progress, setProgress, onNext, settings, setSettings, onLodging, lunchFor, fuelFor, hotelsFor, onFocusStop, tripDay, onStart, onDepart }: Props) {
+export default function ItineraryPanel({ plan, onPlan, days, selected, onFocusDay, onFocusPoi, progress, setProgress, onNext, settings, setSettings, onLodging, lunchFor, fuelFor, hotelsFor, onFocusStop, base, findNight, onNights, tripDay, onStart, onDepart }: Props) {
   const [openDay, setOpenDay] = useState<number>(selected || 0)
   const timings = days.map(d => ({ d, t: dayTiming(d, settings) }))
   const broken = timings.filter(({ t }) => verdict(t).level === 'problema')
   const early = timings.filter(({ t }) => t.darkBefore > 90)
+  const firstCustom = days.find(d => d.custom), arrival = timings[timings.length - 1]
   const past = settings.date < today() && !tripDay
   return (
     <div className="space-y-4">
@@ -70,12 +74,19 @@ export default function ItineraryPanel({ plan, onPlan, days, selected, onFocusDa
         </details>
       </section>
 
+      {firstCustom && (
+        <div className="rounded-xl bg-accent-soft p-3 text-sm">
+          <p><b className="font-medium">Rota refeita a partir do Dia {firstCustom.day}.</b> Chegada a João Pessoa no Dia {arrival.d.day}, {dateLabel(arrival.t.date)}, ~{hhmm(arrival.t.arrival)}.</p>
+          <button onClick={() => onNights({})} className="min-h-11 font-medium text-accent">Voltar ao plano original</button>
+        </div>
+      )}
+
       {(broken.length > 0 || early.length > 0) && (
         <div className={`rounded-xl p-3 text-sm ${broken.length ? 'bg-danger/10 text-danger' : 'bg-warn/10 text-warn'}`}>
           <p className="flex gap-2"><AlertTriangle size={17} className="mt-0.5 shrink-0" /><span>{broken.length
             ? `Com estes horários, ${broken.map(b => `o Dia ${b.d.day}`).join(' e ')} não cabe no planejado. Abra o dia e ajuste a partida.`
             : `Para cumprir os limites, ${early.map(b => `o Dia ${b.d.day} sai às ${hhmm(b.t.start)}, com ${duration(b.t.darkBefore)} no escuro`).join('; ')}.`}</span></p>
-          {plan === 'tres' && <button onClick={() => onPlan('morro')} className="mt-1 min-h-11 font-medium underline">Ver em 4 dias</button>}
+          {plan === 'tres' && !firstCustom && <button onClick={() => onPlan('morro')} className="mt-1 min-h-11 font-medium underline">Usar o plano de 4 dias, só com luz do dia</button>}
         </div>
       )}
 
@@ -111,10 +122,13 @@ export default function ItineraryPanel({ plan, onPlan, days, selected, onFocusDa
                 <Section icon={<Utensils size={18} />} title="Onde almoçar" hint={lunch.map(o => o.poi.name).join(', ') || 'Sem opções cadastradas'}>
                   <Places color="#e8710a" items={lunch.map(o => ({ poi: o.poi, right: `~${hhmm(o.eta)}` }))} onPick={p => onFocusStop(d, p)} />
                 </Section>
-                {d.night && <Section icon={<BedDouble size={18} />} title={`Onde dormir em ${CITIES[d.night]}`} hint={hotels.map(p => p.name).join(', ')}>
+                {nightName(d) && <Section icon={<BedDouble size={18} />} title={`Onde dormir: ${nightName(d)}`} hint={hotels.map(p => p.name).join(', ') || 'Sem opções cadastradas'}>
                   <Places color="#a142f4" items={hotels.map(p => ({ poi: p, right: p.badge?.split(' · ')[0] }))} onPick={p => onFocusStop(d, p)} />
                   <button onClick={onLodging} className="min-h-11 font-medium text-accent">Escolher e ver todas</button>
                 </Section>}
+                <Section icon={<Route size={18} />} title="Dormir em outro lugar" hint="Refaz os próximos dias a partir dali">
+                  <NightStop key={d.title} day={d} days={days} base={base} settings={settings} findNight={findNight} onApply={onNights} />
+                </Section>
                 <Section icon={<MapPin size={18} />} title="Paradas do roteiro" hint={`${d.stops.length} pontos importantes`}>
                   <Places items={d.stops.map(id => POIS.find(p => p.id === id)!).map(p => ({ poi: p, right: p.badge }))} onPick={onFocusPoi} />
                 </Section>

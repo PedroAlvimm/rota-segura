@@ -1,8 +1,8 @@
 import { Check, ExternalLink, MapPin, Phone, Star } from 'lucide-react'
 import { CITIES, RATINGS_DATE, byCity, lodgeUrl, type CityKey, type Lodge } from '../data/lodging'
-import { OSM_DATE, PLANS, planPoints, type Day, type PlanId, type Poi } from '../data/routeData'
+import { OSM_DATE, type Day, type DayNum, type Poi } from '../data/routeData'
 
-interface Props { plan: PlanId; chosen: Record<string, string>; choose: (city: CityKey, id: string) => void; onFocus: (id: string) => void }
+interface Props { days: Day[]; pois: Poi[]; backups: Partial<Record<CityKey, DayNum>>; chosen: Record<string, string>; choose: (city: CityKey, id: string) => void; onFocus: (id: string) => void }
 function Card({ x, best, picked, onPick, onFocus }: { x: Lodge; best: boolean; picked: boolean; onPick: () => void; onFocus: () => void }) {
   return (
     <article className={`rounded-xl border bg-surface p-3 ${picked ? 'border-night' : 'border-line'}`}>
@@ -31,13 +31,13 @@ function byStop(d: Day, list: Poi[]) {
   groups.forEach(g => g.items.sort((a, b) => a.km - b.km))
   return groups.filter(g => g.items.length)
 }
-function AllOnRoute({ plan, onFocus }: { plan: PlanId; onFocus: (id: string) => void }) {
-  const osm = planPoints(plan).filter(p => p.osm && p.category === 'pernoite')
+function AllOnRoute({ days, pois, onFocus }: { days: Day[]; pois: Poi[]; onFocus: (id: string) => void }) {
+  const osm = pois.filter(p => p.osm && p.category === 'pernoite')
   return (
     <section className="space-y-2">
       <h2 className="text-sm font-semibold text-muted">Todas no caminho ({osm.length})</h2>
       <p className="text-xs text-subtle">Do OpenStreetMap ({OSM_DATE.split('-').reverse().join('/')}), sem nota. Confira avaliações, preço e vaga antes.</p>
-      {PLANS[plan].days.map(d => {
+      {days.map(d => {
         const groups = byStop(d, osm.filter(p => p.days.includes(d.day)))
         return (
           <details key={d.day} className="group rounded-xl bg-surface">
@@ -67,8 +67,7 @@ function AllOnRoute({ plan, onFocus }: { plan: PlanId; onFocus: (id: string) => 
   )
 }
 
-export default function LodgingPanel({ plan, chosen, choose, onFocus }: Props) {
-  const { days, backups } = PLANS[plan]
+export default function LodgingPanel({ days, pois, backups, chosen, choose, onFocus }: Props) {
   const section = (city: CityKey, title: string) => (
     <section key={city} className="space-y-2">
       <h3 className="font-bold text-night">{title}</h3>
@@ -80,10 +79,11 @@ export default function LodgingPanel({ plan, chosen, choose, onFocus }: Props) {
       <p className="text-xs text-muted">Notas do Google Maps em {RATINGS_DATE}. A ordem considera nota e número de avaliações. Preço e vaga não foram verificados.</p>
       <h2 className="text-lg font-bold">Pernoites do plano</h2>
       {days.filter(d => d.night).map(d => section(d.night!, `Noite ${d.day} · ${CITIES[d.night!]}`))}
+      {days.filter(d => !d.night && d.sleep).map(d => <p key={d.day} className="rounded-xl bg-surface p-3 text-sm"><b className="font-medium">Noite {d.day} · {d.sleep}.</b> Não há pousadas avaliadas aqui. Veja as do Dia {d.day} em "Todas no caminho".</p>)}
       <details><summary className="min-h-11 cursor-pointer py-2 text-lg font-bold">Plano B no caminho</summary>
         <div className="space-y-4">{(Object.keys(backups) as CityKey[]).map(c => section(c, `Dia ${backups[c]} · ${CITIES[c]}`))}</div>
       </details>
-      <AllOnRoute plan={plan} onFocus={onFocus} />
+      <AllOnRoute days={days} pois={pois} onFocus={onFocus} />
     </div>
   )
 }
