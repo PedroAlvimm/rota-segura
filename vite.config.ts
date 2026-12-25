@@ -16,4 +16,8 @@ if(e.request.mode==='navigate'){e.respondWith(fetch(e.request).catch(()=>caches.
 e.respondWith(caches.match(e.request,{ignoreVary:true}).then(r=>r||fetch(e.request)))});` })
   },
 })
-export default defineConfig({ base: './', plugins: [react(), tailwindcss(), offline()] })
+// só na versão publicada: a página roda apenas o próprio código e só fala com os servidores do mapa e do traçado
+const CSP = ["default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: https://tile.openstreetmap.org https://server.arcgisonline.com",
+  "connect-src 'self' https://router.project-osrm.org", "manifest-src 'self'", "worker-src 'self'", "base-uri 'none'", "form-action 'none'"].join('; ')
+const csp = (): Plugin => ({ name: 'csp', apply: 'build', transformIndexHtml: { order: 'post', handler: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP }, injectTo: 'head-prepend' }] } })
+export default defineConfig({ base: './', plugins: [react(), tailwindcss(), offline(), csp()] })

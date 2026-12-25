@@ -1,11 +1,24 @@
-import type { Day, DayNum, LatLng, Poi, Waypoint } from '../data/routeData'
+import type { Day, DayNum, LatLng, PlanId, Poi, Waypoint } from '../data/routeData'
 import type { Settings } from './storage'
 import { along } from './lunch'
 import { addDays } from './sun'
-import { dayTiming, type DayTiming } from './timing'
+import { dayTiming, type DayTiming, type LimitCheck } from './timing'
 
-/** Viagem em andamento. `from` é o primeiro ponto do GPS já em cima da rota: dele sai a média real. */
-export interface Trip { day: DayNum; start: number; from?: { km: number; at: number } }
+/**
+ * Viagem em andamento. `from` é o primeiro ponto do GPS já em cima da rota: dele sai a média real.
+ * `base` é o ponto em que refizeram o plano: o ritmo passa a ser comparado a partir dele.
+ */
+export interface Mark { km: number; at: number }
+export interface Trip { plan: PlanId; day: DayNum; start: number; from?: Mark; base?: Mark }
+/** Viagem guardada no aparelho; inválida ou de um plano que não existe mais, é ignorada. */
+export function readTrip(x: unknown): Trip | null {
+  if (x === null) return null
+  const t = x as Trip, n = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0
+  const mark = (m?: Mark) => m === undefined || (m !== null && n(m.km) && n(m.at))
+  const plan = t.plan ?? 'tres' // viagens iniciadas antes de haver escolha de plano
+  if (!['tres', 'morro'].includes(plan) || ![1, 2, 3, 4].includes(t.day) || (plan === 'tres' && t.day === 4) || !n(t.start) || !mark(t.from) || !mark(t.base)) throw new Error('Viagem inválida')
+  return { ...t, plan }
+}
 export interface Fix { coords: LatLng; accuracy: number; speed: number | null; heading: number | null; at: number }
 
 const HOUR = 3600000
@@ -49,7 +62,7 @@ export function poisOnRoute(d: Day, line: LatLng[], pois: Poi[]): PoiOnRoute[] {
 }
 
 export interface Ahead { poi: Poi; dist: number; eta: number }
-export interface Limit { at: string; by: number; eta: number; late: number }
+export interface Limit extends LimitCheck { dist: number }
 export type Pace = 'adiantado' | 'no-tempo' | 'atrasando' | 'atrasado'
 export interface Status {
   timing: DayTiming; now: number
@@ -59,6 +72,8 @@ export interface Status {
   plannedKm: number
   /** minutos de atraso em relação ao plano (negativo = adiantado) */
   delay: number; pace: Pace
+  /** atraso contra o plano original, quando ele foi refeito no caminho */
+  original?: { delay: number; at: number }
   /** média real desde a saída, com paradas (km/h); só depois de 30 km e 30 min */
   avg: number | null
   arrival: number; darkOnArrival: number; arrived: boolean
@@ -78,8 +93,9 @@ export function tripStatus(d: Day, line: LatLng[], road: boolean, s: Settings, t
   const offRoute = pos.off > Math.max(road ? 1.5 : 25, fix.accuracy / 1000 * 2)
 
   const planned = d.km / timing.drive // média do plano, já com as paradas (km/h)
-  const plannedKm = Math.max(0, Math.min(d.km, (now - timing.ideal) * planned))
-  const delay = Math.round((now - (timing.ideal + km / planned)) * 60)
+  const zero = trip.base ? hourOf(trip.base.at, date) - trip.base.km / planned : timing.start // hora em que o plano marca km 0
+  const plannedKm = Math.max(0, Math.min(d.km, (now - zero) * planned))
+  const delay = Math.round((now - (zero + km / planned)) * 60)
   const pace: Pace = delay < -15 ? 'adiantado' : delay <= 15 ? 'no-tempo' : delay <= 45 ? 'atrasando' : 'atrasado'
 
   const run = trip.from ? km - trip.from.km : 0, hours = trip.from ? (nowMs - trip.from.at) / HOUR : 0
@@ -94,6 +110,7 @@ export function tripStatus(d: Day, line: LatLng[], road: boolean, s: Settings, t
   const arrival = etaAt(d.km)
   return {
     timing, now, off: pos.off, offRoute, km, total: d.km, left, plannedKm, delay, pace, avg, arrival,
+    original: trip.base && { delay: Math.round((now - (timing.start + km / planned)) * 60), at: hourOf(trip.base.at, date) },
     darkOnArrival: Math.max(0, Math.round((arrival - timing.set) * 60)),
     arrived: !offRoute && left < 3,
     next: next && { point: next.point, dist: next.km - km, eta: etaAt(next.km) },
@@ -101,11 +118,10 @@ export function tripStatus(d: Day, line: LatLng[], road: boolean, s: Settings, t
       const p = points.find(x => x.point.name === l.at)
       if (!p || p.km <= km + 1) return [] // já passou
       const eta = etaAt(p.km)
-      return [{ at: l.at, by: l.by, eta, late: Math.round((eta - l.by) * 60) }]
+      return [{ at: l.at, by: l.by, eta, dist: p.km - km, late: Math.round((eta - l.by) * 60) }]
     }),
     ahead: places.map(o => ({ poi: o.poi, dist: o.km * scale - km, eta: etaAt(o.km * scale) })).filter(o => o.dist > 0.3),
   }
 }
 
-export const duration = (min: number) => { const m = Math.abs(Math.round(min)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` }
 export const distance = (km: number) => km < 1 ? `${Math.round(km * 10) * 100} m` : km < 10 ? `${km.toFixed(1).replace('.', ',')} km` : `${Math.round(km)} km`

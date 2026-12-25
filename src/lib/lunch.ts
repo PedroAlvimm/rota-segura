@@ -19,9 +19,9 @@ export function along(line: LatLng[], p: LatLng): { km: number; off: number } {
 }
 const length = (line: LatLng[]) => along(line, line[line.length - 1]).km
 
-/** Hora estimada (em horas decimais) ao passar no km x do dia, saindo na hora ideal, com as paradas distribuídas no trajeto. */
+/** Hora estimada (em horas decimais) ao passar no km x do dia, saindo na hora de partida em uso, com as paradas distribuídas no trajeto. */
 export function etaAt(d: Day, s: Settings, kmAlong: number, total: number) {
-  return dayTiming(d, s).ideal + kmAlong * (d.km / total) / s.speed + s.stops * (kmAlong / total)
+  return dayTiming(d, s).start + kmAlong * (d.km / total) / s.speed + s.stops * (kmAlong / total)
 }
 
 export interface LunchOption { poi: Poi; eta: number; off: number }

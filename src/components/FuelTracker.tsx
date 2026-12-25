@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Download, Pencil, Trash2, Upload } from 'lucide-react'
+import { Download, Pencil, ShieldCheck, Trash2, Upload } from 'lucide-react'
 import { POIS } from '../data/routeData'
-import { parseBackup, realConsumption, type Data, type Fill, type Vehicle } from '../lib/storage'
+import { eraseAll, parseBackup, realConsumption, type Data, type Fill, type Vehicle } from '../lib/storage'
 
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const dec = (n: number, d = 2) => n.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d })
@@ -39,7 +39,7 @@ export default function FuelTracker({ data, setData, totalKm }: { data: Data; se
   }
   async function importJson(f?: File) {
     if (!f) return
-    try { const d = parseBackup(await f.text()); if (confirm('Substituir os dados atuais pelo backup?')) { setData(() => d); setMsg('Backup importado.') } }
+    try { if (f.size > 1_000_000) throw new Error('grande demais'); const d = parseBackup(await f.text()); if (confirm('Substituir os dados atuais pelo backup?')) { setData(() => d); setMsg('Backup importado.') } }
     catch { setMsg('Arquivo de backup inválido. Nada foi alterado.') }
     if (file.current) file.current.value = ''
   }
@@ -91,6 +91,15 @@ export default function FuelTracker({ data, setData, totalKm }: { data: Data; se
         <button onClick={() => file.current?.click()} className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line"><Upload size={16} />Importar</button>
         <input ref={file} type="file" accept="application/json,.json" hidden onChange={e => importJson(e.target.files?.[0])} />
       </div>
+      <details className="group rounded-xl bg-surface-2 px-3">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 text-sm font-medium"><ShieldCheck size={18} className="text-ok" />Privacidade e dados</summary>
+        <div className="space-y-2 pb-3 text-sm text-ink-2">
+          <p>Gastos, datas, escolhas e a viagem em andamento ficam guardados só neste aparelho, sem senha. Quem usar o aparelho desbloqueado pode ver.</p>
+          <p>O app não envia sua posição. Para desenhar o mapa, o aparelho baixa as imagens da região na tela dos servidores do OpenStreetMap ou da Esri.</p>
+          <p>O arquivo exportado não é criptografado: envie só para quem você confia.</p>
+          <button onClick={() => { if (confirm('Apagar gastos, escolhas, datas e viagem deste aparelho? Não dá para desfazer.')) { eraseAll(); location.reload() } }} className="flex min-h-11 items-center gap-2 font-medium text-danger"><Trash2 size={16} />Apagar tudo deste aparelho</button>
+        </div>
+      </details>
     </div>
   )
 }

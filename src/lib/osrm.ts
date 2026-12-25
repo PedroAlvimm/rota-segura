@@ -2,12 +2,18 @@ import { useEffect, useState } from 'react'
 import type { Day, LatLng } from '../data/routeData'
 
 export interface RoadRoute { line: LatLng[]; km: number; hours: number }
+/** Confere a rota vinda do servidor ou do armazenamento antes de desenhar e calcular com ela. */
+export function readRoute(x: unknown): RoadRoute {
+  const r = x as RoadRoute, ok = (n: unknown, max: number) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= max
+  if (!r || !Array.isArray(r.line) || r.line.length < 2 || r.line.length > 5000 || !r.line.every(p => Array.isArray(p) && p.length === 2 && ok(p[0], 90) && ok(p[1], 180)) || !ok(r.km, 5000) || !ok(r.hours, 200)) throw new Error('Rota inválida')
+  return { line: r.line, km: r.km, hours: r.hours }
+}
 const memory = new Map<string, RoadRoute>()
 const keyOf = (d: Day) => 'osrm:v1:' + d.waypoints.map(p => p.coords.join(',')).join(';')
 
 function cached(key: string): RoadRoute | undefined {
   if (memory.has(key)) return memory.get(key)
-  try { const raw = localStorage.getItem(key); if (raw) { const r = JSON.parse(raw) as RoadRoute; memory.set(key, r); return r } } catch { /* ignora */ }
+  try { const raw = localStorage.getItem(key); if (raw) { const r = readRoute(JSON.parse(raw)); memory.set(key, r); return r } } catch { /* ignora */ }
 }
 
 async function fetchRoute(d: Day, signal: AbortSignal): Promise<RoadRoute> {
@@ -22,7 +28,7 @@ async function fetchRoute(d: Day, signal: AbortSignal): Promise<RoadRoute> {
   const all = r.geometry.coordinates as [number, number][]
   const step = Math.max(1, Math.ceil(all.length / 2500))
   const line = all.filter((_, i) => i % step === 0 || i === all.length - 1).map(([lng, lat]) => [lat, lng] as LatLng)
-  return { line, km: r.distance / 1000, hours: r.duration / 3600 }
+  return readRoute({ line, km: r.distance / 1000, hours: r.duration / 3600 })
 }
 
 /** Busca a geometria real das rodovias. Sem rede, quem usa cai na polilinha reta. */

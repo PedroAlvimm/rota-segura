@@ -63,8 +63,8 @@ export interface Waypoint { name: string; coords: LatLng; hint: string }
 export interface Day {
   day: DayNum; title: string; km: number; kmNote?: string; departure: string; departHour: number
   stops: string[]; warnings: string[]; waypoints: Waypoint[]; night?: CityKey; cuts?: string[]
-  /** os mesmos limites de `cuts`, em dados: passar em `at` (nome do ponto) até `by` (hora decimal) */
-  limits?: { at: string; by: number }[]
+  /** os mesmos limites de `cuts`, em dados: passar em `at` (nome do ponto, no km `km` do dia) até `by` (hora decimal) */
+  limits?: { at: string; km: number; by: number }[]
 }
 const w = (name: string, lat: number, lng: number, hint: string): Waypoint => ({ name, coords: [lat, lng], hint })
 
@@ -89,19 +89,20 @@ const day3Warnings = ['Orocó → Cabrobó → Trevo do Ibó → Salgueiro → S
 
 const ibotirama = w('Ibotirama', -12.1815, -43.218, 'BR-242 · pernoite')
 const petro = w('Petrolina', -9.39, -40.50, 'Contorno BR-407')
+// km medidos pelo traçado das rodovias (OSRM, 25/12/2026); o roteiro original dizia 825, 825 e 840
 const tres: Day[] = [
-  { day: 1, night: 'ibotirama', title: 'Samambaia → Ibotirama', km: 825, departure: '05h00', departHour: 5,
+  { day: 1, night: 'ibotirama', title: 'Samambaia → Ibotirama', km: 835, departure: '05h00', departHour: 5,
     stops: ['simolandia', 'rosario', 'preciosoposto', 'javi'], warnings: ['Dia longo: almoço rápido no Posto Rosário e revezamento só com quem tiver CNH compatível.'],
-    cuts: ['Se não saírem de Santa Maria da Vitória até 14h30, durmam lá.'], limits: [{ at: 'Santa Maria da Vitória', by: 14.5 }],
+    cuts: ['Se não saírem de Santa Maria da Vitória até 14h30, durmam lá.'], limits: [{ at: 'Santa Maria da Vitória', km: 610, by: 14.5 }],
     waypoints: [...d1.waypoints, w('Javi Autoposto (BR-242)', -12.1996, -43.6764, 'Encher o tanque'), ibotirama] },
-  { day: 2, night: 'petrolina', title: 'Ibotirama → Petrolina', km: 825, departure: '05h00', departHour: 5,
+  { day: 2, night: 'petrolina', title: 'Ibotirama → Petrolina', km: 885, kmNote: 'São cerca de 885 km pelas estradas. O roteiro original dizia 825.', departure: '05h00', departHour: 5,
     stops: ['barra', 'precobom'], warnings: ['Abasteça em Ibotirama antes de sair: voltem até a entrada de Barra. Almocem perto de Capim Grosso.'],
     cuts: ['Se chegarem a Capim Grosso depois das 14h00, durmam lá.', 'Se chegarem a Senhor do Bonfim depois das 15h30, durmam lá.'],
-    limits: [{ at: 'Capim Grosso', by: 14 }, { at: 'Senhor do Bonfim', by: 15.5 }],
+    limits: [{ at: 'Capim Grosso', km: 650, by: 14 }, { at: 'Senhor do Bonfim', km: 755, by: 15.5 }],
     waypoints: [ibotirama, w('Entrada para Barra', -12.19, -43.28, 'Conferir a placa'), ...d2common.slice(2), ...fromMorro, w('Senhor do Bonfim', -10.462, -40.189, 'BR-407'), petro] },
-  { day: 3, title: 'Petrolina → João Pessoa', km: 840, departure: '05h00', departHour: 5,
+  { day: 3, title: 'Petrolina → João Pessoa', km: 830, departure: '05h00', departHour: 5,
     stops: ['lagoa', 'valdivino', 'lorena', 'sertao', 'cg'], warnings: day3Warnings,
-    cuts: ['Se chegarem a Campina Grande depois das 15h15, durmam lá.'], limits: [{ at: 'Campina Grande (anel)', by: 15.25 }],
+    cuts: ['Se chegarem a Campina Grande depois das 15h15, durmam lá.'], limits: [{ at: 'Campina Grande (anel)', km: 678, by: 15.25 }],
     waypoints: [petro, ...north.slice(2), w('Serra Talhada', -7.983, -38.296, 'BR-232'), ...east] },
 ]
 

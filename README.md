@@ -1,6 +1,6 @@
 # Rota Segura: Brasília (DF) → João Pessoa (PB)
 
-App web para planejar e acompanhar uma viagem de van de cerca de 2.490 km entre Brasília e João Pessoa, feita em **3 dias**, com foco em segurança: rodar o máximo possível com luz do dia, saber onde abastecer, onde almoçar, onde dormir e quais trechos evitar.
+App web para planejar e acompanhar uma viagem de van de cerca de 2.490 km entre Brasília e João Pessoa, feita em **3 ou 4 dias**, com foco em segurança: rodar o máximo possível com luz do dia, saber onde abastecer, onde almoçar, onde dormir e quais trechos evitar.
 
 Funciona no celular e no computador, e depois de aberto uma vez pode ser usado sem internet (PWA).
 
@@ -23,7 +23,9 @@ Toque em **Iniciar viagem** no mapa. O app acompanha a posição do aparelho e m
 - os próximos postos, restaurantes, hospedagens e alertas, com distância e horário previsto;
 - aviso ao chegar a 10 km de um ponto de atenção ou perigo, e aviso de fora da rota.
 
-A localização é usada só no aparelho e não é enviada a nenhum servidor. O GPS só funciona com o app aberto em `https` (ou `localhost`) e com a tela acesa.
+Se os horários mudarem, **Refazer o plano a partir daqui** recalcula as previsões; os limites e o pôr do sol continuam valendo.
+
+O app não envia a localização. As imagens do mapa da região na tela são baixadas do OpenStreetMap ou da Esri. O GPS só funciona com o app aberto em `https` (ou `localhost`) e com a tela acesa.
 
 ## Instalar no celular ou tablet
 
@@ -31,21 +33,26 @@ Abra o endereço publicado e use **Instalar** (Android/Chrome) ou **Compartilhar
 
 A publicação é feita pelo GitHub Pages a cada envio para o `main` (`.github/workflows/pages.yml`).
 
-## Roteiro em 3 dias
+## Roteiro
 
-| Dia | Trecho | Distância |
-|---|---|---|
-| 1 | Samambaia (DF) → Ibotirama (BA) | ~825 km |
-| 2 | Ibotirama (BA) → Petrolina (PE) | ~825 km |
-| 3 | Petrolina (PE) → João Pessoa (PB) | ~840 km |
+O app oferece dois planos. As partidas abaixo são as recomendadas para o fim de dezembro, a 70 km/h com 1h15 de paradas; o app recalcula para a data e o ritmo escolhidos, e a pessoa pode definir a própria hora de partida em cada dia.
 
-Os dados também guardam dois planos alternativos em 4 dias (pernoite em Capim Grosso ou em Morro do Chapéu), que hoje não aparecem na interface.
+**3 dias** (dias longos, com estrada no escuro de madrugada para cumprir os horários-limite)
+
+| Dia | Trecho | Distância | Partida |
+|---|---|---|---|
+| 1 | Samambaia (DF) → Ibotirama (BA) | ~835 km | 04h45 |
+| 2 | Ibotirama (BA) → Petrolina (PE) | ~885 km | 03h30 |
+| 3 | Petrolina (PE) → João Pessoa (PB) | ~830 km | 04h25 |
+
+**4 dias** (mais tranquilo, só com luz do dia): Santa Maria da Vitória, Morro do Chapéu e Salgueiro como pernoites, com 615 a 690 km por dia.
 
 ## Como rodar
 
 ```bash
 npm install
 npm run dev      # desenvolvimento; use `npm run dev -- --host` para abrir no celular na mesma rede
+npm test         # plano, viagem ao vivo e proteção dos dados
 npm run build    # produção, em dist/
 ```
 
@@ -65,6 +72,12 @@ O script pega o traçado de cada dia, consulta o OpenStreetMap (Overpass) ao lon
 - `src/lib/timing.ts`: nascer/pôr do sol e saída ideal; `src/lib/lunch.ts`: opções de almoço; `src/lib/osrm.ts`: traçado das rodovias.
 - `src/lib/trip.ts`: progresso pelo GPS contra o plano; `src/lib/geo.ts`: GPS, tela acesa e relógio.
 - `src/components/`: mapa, roteiro, pousadas, alertas e gastos.
+
+## Segurança dos dados
+
+- Tudo fica no aparelho (`localStorage`), sem conta e sem servidor próprio. Em **Gastos → Privacidade e dados** dá para apagar tudo.
+- O que vem do armazenamento, de um backup ou do servidor de rotas é conferido antes de usar; dado inválido é descartado.
+- A versão publicada tem uma Content Security Policy: só roda o próprio código e só fala com os servidores do mapa e do traçado.
 
 ## Tecnologias
 

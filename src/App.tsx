@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { AlertTriangle, BedDouble, Car, ChevronDown, Clock, Fuel, Layers, LocateFixed, Map as MapIcon, Menu, Moon, Navigation, Route, Sun, Utensils, X } from 'lucide-react'
+import { AlertTriangle, BedDouble, Car, ChevronDown, Fuel, Layers, LocateFixed, Map as MapIcon, Menu, Moon, Navigation, Route, Sun, Utensils, X } from 'lucide-react'
 import MapView, { TILE_NAMES, type Focus, type Highlight, type TileName } from './components/MapView'
 import { lunchOptions, type LunchOption } from './lib/lunch'
 import { fuelOptions, lodgingOptions } from './lib/stops'
@@ -11,14 +11,13 @@ import FuelTracker from './components/FuelTracker'
 import LodgingPanel from './components/LodgingPanel'
 import TripCard from './components/TripCard'
 import { useAwake, useGps, useNow } from './lib/geo'
-import { dayForDate, poisOnRoute, tripStatus, type Trip } from './lib/trip'
+import { dayForDate, poisOnRoute, readTrip, tripStatus, type Trip } from './lib/trip'
 import { hhmm, today } from './lib/sun'
 import { CATEGORIES, PLANS, ROUTE_COLORS, planPoints, type Category, type Day, type DayNum, type PlanId, type Poi, type Waypoint } from './data/routeData'
 
-// a viagem é calculada para 3 dias (os outros planos continuam nos dados, mas não aparecem)
-const plan: PlanId = 'tres'
 type Theme = 'claro' | 'escuro'
-import { DEFAULT_DATA, useStored, type Data, type Settings } from './lib/storage'
+import { DEFAULT_DATA, load, oneOf, readData, readProgress, readSettings, useStored, type Data, type Settings } from './lib/storage'
+import Departure from './components/Departure'
 import { useRoadRoutes } from './lib/osrm'
 
 type Tab = 'mapa' | 'roteiro' | 'pousadas' | 'alertas' | 'veiculo'
@@ -33,25 +32,24 @@ const GROUPS: { label: string; cats: Category[]; color: string; letter: string }
 ]
 
 export default function App() {
-  const [theme, setTheme] = useStored<Theme>('rs:theme', 'claro')
+  const [theme, setTheme] = useStored<Theme>('rs:theme', 'claro', oneOf<Theme>('claro', 'escuro'))
   const dark = theme === 'escuro'
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#202124' : '#ffffff')
   }, [dark])
-  const [settings, setSettings] = useStored<Settings>('rs:settings', { date: today(), speed: 70, stops: 1.25 })
-  const [data, setData] = useStored<Data>('rs:data', DEFAULT_DATA)
-  const [progress, setProgress] = useStored<Record<string, number>>('rs:progress', {})
+  const [settings, setSettings] = useStored<Settings>('rs:settings', { date: today(), speed: 70, stops: 1.25 }, readSettings)
+  const [plan, setPlan] = useStored<PlanId>('rs:plan', 'tres', oneOf<PlanId>('tres', 'morro'))
+  const [data, setData] = useStored<Data>('rs:data', DEFAULT_DATA, readData)
+  const [progress, setProgress] = useStored<Record<string, number>>('rs:progress', {}, readProgress)
   const days = PLANS[plan].days
-  const [selected, setSelected] = useState<DayNum | 0>(() => { // reabriu no meio da viagem: volta direto para ela
-    try { return (JSON.parse(localStorage.getItem('rs:trip') ?? 'null') as Trip | null)?.day ?? 0 } catch { return 0 }
-  })
+  const [selected, setSelected] = useState<DayNum | 0>(() => load<Trip | null>('rs:trip', null, readTrip)?.day ?? 0) // reabriu no meio da viagem: volta direto para ela
   const [tab, setTab] = useState<Tab>('mapa')
   const [open, setOpen] = useState(true)
   // começa só com o essencial; pousadas e restaurantes entram pelo menu Camadas
   const [layers, setLayers] = useState(new Set<Category>(['perigo', 'atencao', 'abastecimento']))
   const [menu, setMenu] = useState(false)
-  const [tile, setTile] = useStored<TileName>('rs:tile', 'Mapa')
+  const [tile, setTile] = useStored<TileName>('rs:tile', 'Mapa', oneOf(...TILE_NAMES))
   const [next, setNext] = useState<Waypoint>()
   const [focus, setFocus] = useState<Focus>(() => ({ points: allPoints(days), nonce: 0 }))
   const routes = useRoadRoutes(days)
@@ -77,7 +75,7 @@ export default function App() {
   const hotels = day ? hotelsFor(day) : []
 
   // viagem em andamento: GPS, relógio e comparação com o plano
-  const [trip, setTrip] = useStored<Trip | null>('rs:trip', null)
+  const [trip, setTrip] = useStored<Trip | null>('rs:trip', null, readTrip)
   const [follow, setFollow] = useState(!!trip)
   const { fix, state: gps, retry } = useGps(!!trip)
   useAwake(!!trip)
@@ -98,12 +96,22 @@ export default function App() {
   useEffect(() => { if (near) navigator.vibrate?.([200, 100, 200]) }, [near])
   function startTrip(n: DayNum) {
     if (trip && trip.day !== n && !confirm(`Encerrar o Dia ${trip.day} e iniciar o Dia ${n}?`)) return
-    if (trip?.day !== n) { setTrip({ day: n, start: Date.now() }); lastKm.current = undefined }
+    if (trip?.day !== n) { setTrip({ plan, day: n, start: Date.now() }); lastKm.current = undefined }
     setMini(false); pickDay(n); setFollow(true)
   }
+  /** Troca entre 3 e 4 dias: as partidas escolhidas valem só para o plano em que foram feitas. */
+  function changePlan(p: PlanId) {
+    if (p === plan) return
+    if (trip && !confirm('Trocar o plano encerra a viagem em andamento. Continuar?')) return
+    setTrip(null); lastKm.current = undefined
+    setPlan(p); setSettings(s => ({ ...s, departs: {} })); setSelected(0); setNext(undefined)
+    go(allPoints(PLANS[p].days))
+  }
+  const depart = (n: DayNum, hour?: number) => setSettings(s => { const d = { ...s.departs }; if (hour === undefined) delete d[n]; else d[n] = hour; return { ...s, departs: d } })
   function endTrip() {
     if (!confirm('Encerrar o acompanhamento da viagem?')) return
-    setTrip(null); setFollow(false); lastKm.current = undefined
+    setTrip(null); lastKm.current = undefined
+    if (trip) pickDay(trip.day)
   }
 
   // um ponto pode aparecer em duas listas (posto com restaurante): fica só na primeira
@@ -160,7 +168,7 @@ export default function App() {
     <div className="flex h-dvh flex-col bg-app pr-[env(safe-area-inset-right)] text-ink short:flex-row tab:flex-row">
       <aside className={`${tab === 'mapa' ? 'hidden' : 'flex'} order-1 min-h-0 min-w-0 flex-1 flex-col bg-app tab:order-none tab:w-80 tab:lg:w-[30%] tab:lg:min-w-96 tab:lg:max-w-lg tab:flex-none tab:shadow-float ${open ? 'tab:z-10 tab:flex' : 'tab:hidden'}`}>
         <header className="flex items-center gap-2 px-4 pt-[max(.75rem,env(safe-area-inset-top))]">
-          <div className="min-w-0 flex-1"><h1 className="text-[22px] font-normal">Rota Segura</h1><p className="truncate text-sm text-muted tab:max-lg:text-xs">Brasília → João Pessoa · 3 dias · {totalKm.toLocaleString('pt-BR')} km</p></div>
+          <div className="min-w-0 flex-1"><h1 className="text-[22px] font-normal">Rota Segura</h1><p className="truncate text-sm text-muted tab:max-lg:text-xs">Brasília → João Pessoa · {days.length} dias · {totalKm.toLocaleString('pt-BR')} km</p></div>
           {themeBtn}
         </header>
         <nav className="mt-2 hidden border-b border-line px-2 tab:flex">{TABS.slice(1).map(([id, label]) => <button key={id} onClick={() => setTab(id)} aria-current={panelTab === id} className={`-mb-px min-h-11 flex-1 border-b-[3px] text-sm font-medium ${panelTab === id ? 'border-accent text-accent' : 'border-transparent text-muted hover:text-ink'}`}>{label}</button>)}</nav>
@@ -168,7 +176,7 @@ export default function App() {
           {panelTab === 'pousadas' && <LodgingPanel plan={plan} chosen={data.lodging ?? {}}
             choose={(c, id) => setData(d => ({ ...d, lodging: { ...d.lodging, [c]: id } }))}
             onFocus={id => { const p = planPois.find(x => x.id === id); if (p) focusPoi(p) }} />}
-          {panelTab === 'roteiro' && <ItineraryPanel settings={settings} setSettings={setSettings} chosen={data.lodging ?? {}} onLodging={() => setTab('pousadas')} plan={plan} days={days} routes={routes} selected={selected}
+          {panelTab === 'roteiro' && <ItineraryPanel settings={settings} setSettings={setSettings} onLodging={() => setTab('pousadas')} plan={plan} onPlan={changePlan} onDepart={depart} days={days} selected={selected}
             onFocusDay={d => pickDay(d.day)} onFocusPoi={focusPoi} lunchFor={lunchFor} fuelFor={d => fuelOptions(d, lineOf(d), planPois, settings)} hotelsFor={hotelsFor} onFocusStop={focusStop} tripDay={trip?.day} onStart={startTrip}
             progress={progress} setProgress={(day, i) => { setProgress(s => ({ ...s, [`${plan}-${day}`]: i })); setNext(undefined) }} onNext={showNext} />}
           {panelTab === 'alertas' && <AlertsPanel pois={planPois} onFocusPoi={focusPoi} checks={data.checks}
@@ -185,7 +193,7 @@ export default function App() {
             <div className="pointer-events-auto flex h-12 min-w-0 flex-1 items-center gap-1 rounded-full bg-surface pr-1 pl-1 shadow-float tab:max-w-md tab:flex-none">
               <button aria-label={open ? 'Recolher painel' : 'Abrir painel'} onClick={() => setOpen(!open)} className="hidden size-10 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-2 tab:grid"><Menu size={20} /></button>
               <span className="grid size-10 shrink-0 place-items-center tab:hidden"><Route size={20} className="text-accent" /></span>
-              <div className="min-w-0 flex-1 leading-tight tab:pr-3"><p className="truncate text-[15px]">Brasília → João Pessoa</p><p className="truncate text-xs text-muted">{selected ? `Dia ${selected} · ${days[selected - 1].title}` : `3 dias · ${totalKm.toLocaleString('pt-BR')} km`}</p></div>
+              <div className="min-w-0 flex-1 leading-tight tab:pr-3"><p className="truncate text-[15px]">Brasília → João Pessoa</p><p className="truncate text-xs text-muted">{selected ? `Dia ${selected} · ${days[selected - 1].title}` : `${days.length} dias · ${totalKm.toLocaleString('pt-BR')} km`}</p></div>
               <span className="tab:hidden">{themeBtn}</span>
             </div>
             {trip && <button aria-label="Seguir minha posição" aria-pressed={follow} onClick={() => { setSelected(trip.day); setNext(undefined); setFocus(f => ({ ...f, poiId: undefined, nonce: f.nonce + 1 })); setFollow(true) }} className={`pointer-events-auto ml-auto grid size-12 shrink-0 place-items-center rounded-full shadow-float ${follow ? 'bg-accent text-on-accent' : 'bg-surface text-accent hover:bg-surface-2'}`}><LocateFixed size={20} /></button>}
@@ -222,7 +230,7 @@ export default function App() {
         )}
         {day && (
           <section aria-label={trip?.day === day.day ? 'Viagem em andamento' : `Resumo do dia ${day.day}`} className={`${mini ? trip?.day === day.day ? 'short:w-72' : 'short:w-60' : 'short:w-80'} absolute inset-x-3 bottom-3 z-[1000] max-h-[45%] overflow-y-auto overscroll-contain rounded-2xl bg-surface p-4 shadow-float @3xl:right-auto @3xl:max-h-[calc(100%-170px)] @3xl:w-96 short:right-auto short:max-h-[calc(100%-8rem)]`}>
-            {trip?.day === day.day ? <TripCard day={day} status={live} gps={gps} speed={fix?.speed ?? null} stale={fix ? (now - fix.at) / 60000 : 0} road={tripRoad} mini={mini} onMini={toggleMini} onEnd={endTrip} onRetry={retry} onPick={p => focusStop(day, p)} /> : <>
+            {trip?.day === day.day ? <TripCard day={day} status={live} gps={gps} speed={fix?.speed ?? null} stale={fix ? (now - fix.at) / 60000 : 0} road={tripRoad} mini={mini} onMini={toggleMini} onEnd={endTrip} onRetry={retry} onPick={p => focusStop(day, p)} onReplan={() => live && setTrip({ ...trip, base: { km: live.km, at: now } })} /> : <>
             <div className="flex items-start gap-3">
               <span className="grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold text-white" style={{ background: ROUTE_COLORS[day.day] }}>{day.day}</span>
               <div className="min-w-0 flex-1">
@@ -233,16 +241,8 @@ export default function App() {
               <button aria-label="Ver todos os dias" onClick={() => pickDay(0)} className="-ml-2 grid size-10 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-2"><X size={18} /></button>
             </div>
             {!mini && <>
-            <button onClick={() => startTrip(day.day)} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-accent font-medium text-on-accent"><Navigation size={16} />Iniciar o Dia {day.day} com GPS</button>
-            {(() => { const t = dayTiming(day, settings); return (
-              <div className="mt-3 flex items-center gap-3 rounded-xl bg-accent-soft px-3 py-2">
-                <Clock size={18} className="shrink-0 text-accent" />
-                <div className="min-w-0 flex-1 leading-tight">
-                  <p className="text-xs text-accent">Saída ideal</p>
-                  <p className="font-medium">~{hhmm(t.ideal)} <span className="text-sm font-normal text-muted">→ chegada ~{hhmm(t.idealArrival)}</span></p>
-                  <p className="text-xs text-muted">Sol {hhmm(t.rise)}–{hhmm(t.set)}{t.idealDark ? ` · ~${t.idealDark} min no escuro, de madrugada` : ' · tudo na luz do dia'}</p>
-                </div>
-              </div>) })()}
+            <button onClick={() => startTrip(day.day)} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-accent font-medium text-on-accent"><Navigation size={16} />Iniciar o Dia {day.day}</button>
+            <div className="mt-3"><Departure day={day} t={dayTiming(day, settings)} onChange={h => depart(day.day, h)} /></div>
             <StopList title="Abastecer · espalhados no dia" icon={<Fuel size={13} />} color="#1e8e3e" items={fuel.map(o => ({ poi: o.poi, right: `~${hhmm(o.eta)}` }))} onPick={p => focusStop(day, p)} />
             <StopList title="Almoço · passando entre ~11h e 13h30" icon={<Utensils size={13} />} color="#e8710a" items={lunch.map(o => ({ poi: o.poi, right: `~${hhmm(o.eta)}` }))} onPick={p => focusStop(day, p)} />
             {day.night
